@@ -63,6 +63,26 @@ const LEVEL_CONFIGS = {
       { id: "mag-attract", name: "Pull Magnet", mode: "attract", x: 420, y: 310, strength: 400, range: 175 },
       { id: "mag-repel", name: "Push Magnet", mode: "repel", x: 560, y: 400, strength: 400, range: 165 },
     ],
+    obstacles: [],
+  },
+  2: {
+    name: "Magnetic Maze",
+    borrowPoints: 3,
+    seeds: [
+      { id: "sunflower", label: "Sunflower", color: "#ffd166" },
+      { id: "rose", label: "Rose", color: "#ff7eb6" },
+      { id: "lavender", label: "Lavender", color: "#b388eb" },
+      { id: "mint", label: "Mint", color: "#80ed99" },
+    ],
+    magnets: [
+      { id: "mag-1", name: "North Pull", mode: "attract", x: 355, y: 285, strength: 440, range: 160 },
+      { id: "mag-2", name: "Center Push", mode: "repel", x: 485, y: 365, strength: 460, range: 155 },
+      { id: "mag-3", name: "South Pull", mode: "attract", x: 615, y: 435, strength: 440, range: 160 },
+    ],
+    obstacles: [
+      { x: 410, y: 235, w: 22, h: 95 },
+      { x: 540, y: 390, w: 22, h: 95 },
+    ],
   },
 };
 
@@ -150,6 +170,27 @@ class Seed {
     } else if (this.y > maxY) {
       this.y = maxY;
       this.vy *= -0.4;
+    }
+
+    // Collide with static garden obstacles
+    for (const obs of obstacles) {
+      const closestX = Math.max(obs.x, Math.min(this.x, obs.x + obs.w));
+      const closestY = Math.max(obs.y, Math.min(this.y, obs.y + obs.h));
+      const dx = this.x - closestX;
+      const dy = this.y - closestY;
+      const dist = Math.hypot(dx, dy);
+      if (dist < this.radius && dist > 0) {
+        const overlap = this.radius - dist;
+        const nx = dx / dist;
+        const ny = dy / dist;
+        this.x += nx * overlap;
+        this.y += ny * overlap;
+        const dot = this.vx * nx + this.vy * ny;
+        if (dot < 0) {
+          this.vx -= 1.4 * dot * nx;
+          this.vy -= 1.4 * dot * ny;
+        }
+      }
     }
   }
 
@@ -339,6 +380,7 @@ class Magnet {
 }
 
 let magnets = LEVEL_CONFIGS[1].magnets.map((cfg) => new Magnet(cfg));
+let obstacles = LEVEL_CONFIGS[1].obstacles || [];
 
 let lastTime = 0;
 
@@ -379,6 +421,7 @@ function resetLevel() {
 
   seeds = seedStartPositions.map((pos) => new Seed(pos, pos.x, pos.y));
   magnets = cfg.magnets.map((m) => new Magnet(m));
+  obstacles = cfg.obstacles || [];
 }
 
 function unlockLevel2() {
@@ -879,6 +922,15 @@ function render() {
       ctx.textBaseline = "top";
       ctx.fillText("✓", dest.x + dest.w - 4, dest.y + 3);
     }
+  }
+
+  // Draw garden obstacles (Level 2+)
+  for (const obs of obstacles) {
+    ctx.fillStyle = "#7a5638";
+    ctx.fillRect(obs.x, obs.y, obs.w, obs.h);
+    ctx.strokeStyle = "#3d2616";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(obs.x, obs.y, obs.w, obs.h);
   }
 
   // Draw magnets
