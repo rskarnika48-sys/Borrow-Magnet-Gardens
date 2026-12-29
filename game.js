@@ -10,6 +10,12 @@ const instructionsModal = document.getElementById("instructionsModal");
 const closeInstructionsBtn = document.getElementById("closeInstructionsBtn");
 const level1Btn = document.getElementById("level1Btn");
 const level2Btn = document.getElementById("level2Btn");
+const levelCompleteScreen = document.getElementById("levelCompleteScreen");
+const completeTitle = document.getElementById("completeTitle");
+const finalScoreEl = document.getElementById("finalScore");
+const nextLevelBtn = document.getElementById("nextLevelBtn");
+const replayLevelBtn = document.getElementById("replayLevelBtn");
+const backToMenuBtn = document.getElementById("backToMenuBtn");
 
 const GAME_TITLE = "Borrow Magnet Garden";
 const LOGICAL_WIDTH = canvas.width;
@@ -375,12 +381,38 @@ function resetLevel() {
   magnets = cfg.magnets.map((m) => new Magnet(m));
 }
 
+function unlockLevel2() {
+  gameState.unlockedLevels[2] = true;
+  level2Btn.disabled = false;
+  level2Btn.removeAttribute("aria-disabled");
+  level2Btn.classList.remove("locked");
+  level2Btn.classList.add("unlocked");
+  level2Btn.querySelector(".level-num").textContent = "Level 2";
+  level2Btn.querySelector(".level-name").textContent = "Magnetic Maze";
+}
+
+function showLevelCompleteScreen() {
+  const score = seeds.length * 100 + gameState.borrowPoints * 50;
+  completeTitle.textContent = `Level ${gameState.currentLevel} Complete!`;
+  finalScoreEl.textContent = String(score);
+
+  if (gameState.currentLevel === 1) {
+    unlockLevel2();
+  }
+
+  nextLevelBtn.style.display = gameState.unlockedLevels[gameState.currentLevel + 1]
+    ? "inline-block"
+    : "none";
+  levelCompleteScreen.classList.remove("hidden");
+}
+
 function startLevel(level) {
   if (!gameState.unlockedLevels[level]) return;
   gameState.currentLevel = level;
   resetLevel();
   gameState.screen = "playing";
   startScreen.classList.add("hidden");
+  levelCompleteScreen.classList.add("hidden");
 }
 
 soundBtn.addEventListener("click", () => {
@@ -398,6 +430,21 @@ closeInstructionsBtn.addEventListener("click", () => {
 
 level1Btn.addEventListener("click", () => startLevel(1));
 level2Btn.addEventListener("click", () => startLevel(2));
+
+nextLevelBtn.addEventListener("click", () => {
+  startLevel(gameState.currentLevel + 1);
+});
+
+replayLevelBtn.addEventListener("click", () => {
+  levelCompleteScreen.classList.add("hidden");
+  resetLevel();
+});
+
+backToMenuBtn.addEventListener("click", () => {
+  levelCompleteScreen.classList.add("hidden");
+  gameState.screen = "start";
+  startScreen.classList.remove("hidden");
+});
 
 /**
  * Reverse any active borrow/transfer and restore original magnet properties.
@@ -676,6 +723,7 @@ function update(dt) {
 
   if (!gameState.levelComplete && allSeedsPlaced()) {
     gameState.levelComplete = true;
+    showLevelCompleteScreen();
   }
 }
 
