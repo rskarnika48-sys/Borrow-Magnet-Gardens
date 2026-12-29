@@ -80,8 +80,8 @@ const LEVEL_CONFIGS = {
       { id: "mag-3", name: "South Pull", mode: "attract", x: 615, y: 435, strength: 440, range: 160 },
     ],
     obstacles: [
-      { x: 410, y: 235, w: 22, h: 95 },
-      { x: 540, y: 390, w: 22, h: 95 },
+      { x: 410, y: 245, w: 22, h: 80, vy: 55, minY: 232, maxY: 392 },
+      { x: 540, y: 380, w: 22, h: 80, vy: -55, minY: 232, maxY: 392 },
     ],
   },
 };
@@ -421,7 +421,7 @@ function resetLevel() {
 
   seeds = seedStartPositions.map((pos) => new Seed(pos, pos.x, pos.y));
   magnets = cfg.magnets.map((m) => new Magnet(m));
-  obstacles = cfg.obstacles || [];
+  obstacles = (cfg.obstacles || []).map((obs) => ({ ...obs }));
 }
 
 function unlockLevel2() {
@@ -741,6 +741,20 @@ function resolveSeedCollisions() {
 function update(dt) {
   if (gameState.screen !== "playing") return;
 
+  // Move continuous blockers within safe bounds
+  for (const obs of obstacles) {
+    if (obs.vy) {
+      obs.y += obs.vy * dt;
+      if (obs.y <= obs.minY) {
+        obs.y = obs.minY;
+        obs.vy = Math.abs(obs.vy);
+      } else if (obs.y >= obs.maxY) {
+        obs.y = obs.maxY;
+        obs.vy = -Math.abs(obs.vy);
+      }
+    }
+  }
+
   for (const seed of seeds) {
     for (const magnet of magnets) {
       magnet.applyForce(seed, dt);
@@ -926,11 +940,18 @@ function render() {
 
   // Draw garden obstacles (Level 2+)
   for (const obs of obstacles) {
-    ctx.fillStyle = "#7a5638";
+    ctx.fillStyle = obs.vy ? "#8d5b3c" : "#7a5638";
     ctx.fillRect(obs.x, obs.y, obs.w, obs.h);
     ctx.strokeStyle = "#3d2616";
     ctx.lineWidth = 2;
     ctx.strokeRect(obs.x, obs.y, obs.w, obs.h);
+
+    if (obs.vy) {
+      ctx.fillStyle = "#ffd166";
+      ctx.beginPath();
+      ctx.arc(obs.x + obs.w / 2, obs.y + obs.h / 2, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
   // Draw magnets
