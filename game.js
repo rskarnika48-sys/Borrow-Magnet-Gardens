@@ -179,10 +179,10 @@ class Seed {
       const dx = this.x - closestX;
       const dy = this.y - closestY;
       const dist = Math.hypot(dx, dy);
-      if (dist < this.radius && dist > 0) {
+      if (dist < this.radius) {
+        const nx = dist === 0 ? -1 : dx / dist;
+        const ny = dist === 0 ? 0 : dy / dist;
         const overlap = this.radius - dist;
-        const nx = dx / dist;
-        const ny = dy / dist;
         this.x += nx * overlap;
         this.y += ny * overlap;
         const dot = this.vx * nx + this.vy * ny;
@@ -707,10 +707,10 @@ function resolveSeedCollisions() {
       const dist = Math.hypot(dx, dy);
       const minDist = a.radius + b.radius;
 
-      if (dist > 0 && dist < minDist) {
+      if (dist < minDist) {
+        const nx = dist === 0 ? 1 : dx / dist;
+        const ny = dist === 0 ? 0 : dy / dist;
         const overlap = (minDist - dist) / 2;
-        const nx = dx / dist;
-        const ny = dy / dist;
 
         // Separate overlapping seeds
         a.x -= nx * overlap;
