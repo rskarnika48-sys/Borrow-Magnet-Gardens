@@ -693,8 +693,9 @@ function findObjectAt(x, y) {
 
 canvas.addEventListener("mousedown", (e) => {
   if (gameState.screen !== "playing" || gameState.paused) return;
+  e.preventDefault();
   const { x, y } = getCanvasCoords(e);
-  const mag = magnets.find((m) => Math.hypot(x - m.x, y - m.y) <= m.radius + 8);
+  const mag = magnets.find((m) => Math.hypot(x - m.x, y - m.y) <= m.radius + 14);
   if (mag) {
     gameState.draggingMagnet = mag;
     gameState.selectedObject = mag;
