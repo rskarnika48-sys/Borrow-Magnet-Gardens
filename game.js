@@ -79,6 +79,7 @@ class Seed {
     this.vy = 0;
     this.radius = 16;
     this.friction = 0.92;
+    this.maxSpeed = 260;
     this.placed = false;
   }
 
@@ -99,6 +100,14 @@ class Seed {
 
     if (Math.abs(this.vx) < 0.5) this.vx = 0;
     if (Math.abs(this.vy) < 0.5) this.vy = 0;
+
+    // Prevent uncontrollable movement by capping maximum speed
+    const speed = Math.hypot(this.vx, this.vy);
+    if (speed > this.maxSpeed) {
+      const scale = this.maxSpeed / speed;
+      this.vx *= scale;
+      this.vy *= scale;
+    }
 
     // Clamp within playing area
     const minX = PLOT_BOUNDS.x + this.radius;
@@ -219,6 +228,13 @@ class Magnet {
     const dist = Math.hypot(dx, dy);
 
     if (dist === 0 || dist > this.range) return;
+
+    // Prevent slingshotting when a seed reaches the center of an attract magnet
+    if (this.mode === "attract" && dist < 18) {
+      seed.vx *= 0.85;
+      seed.vy *= 0.85;
+      return;
+    }
 
     const falloff = 1 - dist / this.range;
     const direction = this.mode === "attract" ? 1 : -1;
