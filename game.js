@@ -227,7 +227,16 @@ class Magnet {
     const dy = this.y - seed.y;
     const dist = Math.hypot(dx, dy);
 
-    if (dist === 0 || dist > this.range) return;
+    if (dist > this.range) return;
+
+    // Prevent a seed from getting stuck at the exact center of a repel magnet
+    if (this.mode === "repel" && dist < 12) {
+      const nx = dist === 0 ? 1 : -dx / dist;
+      const ny = dist === 0 ? 0 : -dy / dist;
+      seed.vx += nx * this.strength * dt;
+      seed.vy += ny * this.strength * dt;
+      return;
+    }
 
     // Prevent slingshotting when a seed reaches the center of an attract magnet
     if (this.mode === "attract" && dist < 18) {
