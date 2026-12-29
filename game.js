@@ -385,16 +385,7 @@ canvas.addEventListener("mousemove", (e) => {
   canvas.style.cursor = gameState.hoveredObject ? "pointer" : "default";
 });
 
-canvas.addEventListener("click", (e) => {
-  if (gameState.screen !== "playing") return;
-
-  const { x: mx, y: my } = getCanvasCoords(e);
-  const clickedObject = findObjectAt(mx, my);
-  gameState.selectedObject = clickedObject;
-
-  if (!(clickedObject instanceof Magnet)) return;
-  const clickedMagnet = clickedObject;
-
+function handleMagnetAction(clickedMagnet) {
   const bs = gameState.borrowState;
 
   if (!bs.sourceMagnet) {
@@ -416,6 +407,73 @@ canvas.addEventListener("click", (e) => {
   } else if (clickedMagnet === bs.targetMagnet || clickedMagnet === bs.sourceMagnet) {
     // Reverse the transfer
     returnBorrowedProperty();
+  }
+}
+
+canvas.addEventListener("click", (e) => {
+  if (gameState.screen !== "playing") return;
+
+  const { x: mx, y: my } = getCanvasCoords(e);
+  const clickedObject = findObjectAt(mx, my);
+  gameState.selectedObject = clickedObject;
+
+  if (clickedObject instanceof Magnet) {
+    handleMagnetAction(clickedObject);
+  }
+});
+
+window.addEventListener("keydown", (e) => {
+  if (gameState.screen !== "playing") return;
+
+  // Number shortcuts 1 & 2 to select magnets
+  if (e.key === "1" || e.key === "2") {
+    const idx = Number(e.key) - 1;
+    if (magnets[idx]) {
+      gameState.selectedObject = magnets[idx];
+    }
+    return;
+  }
+
+  // Tab to cycle through magnets and seeds
+  if (e.key === "Tab") {
+    e.preventDefault();
+    const allObjects = [...magnets, ...seeds];
+    const currentIdx = allObjects.indexOf(gameState.selectedObject);
+    const nextIdx = (currentIdx + 1) % allObjects.length;
+    gameState.selectedObject = allObjects[nextIdx];
+    return;
+  }
+
+  // Arrow keys to navigate/move the selected seed
+  if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) {
+    e.preventDefault();
+    if (!(gameState.selectedObject instanceof Seed) || gameState.selectedObject.placed) {
+      const firstUnplaced = seeds.find((s) => !s.placed);
+      if (firstUnplaced) gameState.selectedObject = firstUnplaced;
+    }
+    const seed = gameState.selectedObject;
+    if (seed instanceof Seed && !seed.placed) {
+      const impulse = 180;
+      if (e.key === "ArrowUp") seed.vy -= impulse;
+      if (e.key === "ArrowDown") seed.vy += impulse;
+      if (e.key === "ArrowLeft") seed.vx -= impulse;
+      if (e.key === "ArrowRight") seed.vx += impulse;
+    }
+    return;
+  }
+
+  // Enter to confirm borrow/transfer on selected magnet
+  if (e.key === "Enter") {
+    if (gameState.selectedObject instanceof Magnet) {
+      handleMagnetAction(gameState.selectedObject);
+    }
+    return;
+  }
+
+  // Escape to cancel active borrowing operation and clear selection
+  if (e.key === "Escape") {
+    returnBorrowedProperty();
+    gameState.selectedObject = null;
   }
 });
 
