@@ -50,6 +50,89 @@ const gameState = {
   paused: false,
   levelComplete: false,
   feedbackEffects: [],
+  placementParticles: [],
+};
+
+/**
+ * Web Audio API sound & ambient garden music manager.
+ */
+const SoundManager = {
+  ctx: null,
+  musicTimer: null,
+  noteIndex: 0,
+  melody: [261.63, 293.66, 329.63, 392.0, 440.0, 392.0, 329.63, 293.66],
+
+  init() {
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx) {
+        this.ctx = new AudioCtx();
+      }
+    }
+    if (this.ctx && this.ctx.state === "suspended") {
+      this.ctx.resume();
+    }
+  },
+
+  playTone(freq, duration = 0.12, type = "sine", volume = 0.12) {
+    if (!gameState.soundEnabled) return;
+    this.init();
+    if (!this.ctx) return;
+
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+    gain.gain.setValueAtTime(volume, this.ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start();
+    osc.stop(this.ctx.currentTime + duration);
+  },
+
+  playBorrow() {
+    this.playTone(440, 0.12, "triangle", 0.14);
+    setTimeout(() => this.playTone(587.33, 0.14, "triangle", 0.12), 60);
+  },
+
+  playTransfer() {
+    this.playTone(523.25, 0.12, "sine", 0.14);
+    setTimeout(() => this.playTone(659.25, 0.16, "sine", 0.14), 70);
+  },
+
+  playReturn() {
+    this.playTone(493.88, 0.1, "sine", 0.1);
+    setTimeout(() => this.playTone(392.0, 0.14, "sine", 0.1), 60);
+  },
+
+  playSeedMove() {
+    this.playTone(220, 0.06, "sine", 0.05);
+  },
+
+  playPlantSuccess() {
+    this.playTone(523.25, 0.12, "triangle", 0.15);
+    setTimeout(() => this.playTone(659.25, 0.12, "triangle", 0.15), 70);
+    setTimeout(() => this.playTone(783.99, 0.22, "triangle", 0.16), 140);
+  },
+
+  startMusic() {
+    if (!gameState.soundEnabled || this.musicTimer) return;
+    this.init();
+    this.musicTimer = setInterval(() => {
+      if (!gameState.soundEnabled || gameState.paused) return;
+      const freq = this.melody[this.noteIndex % this.melody.length];
+      this.playTone(freq, 0.45, "sine", 0.035);
+      this.noteIndex++;
+    }, 650);
+  },
+
+  stopMusic() {
+    if (this.musicTimer) {
+      clearInterval(this.musicTimer);
+      this.musicTimer = null;
+    }
+  },
 };
 
 const PLOT_BOUNDS = {
@@ -397,6 +480,11 @@ function updateSoundUI() {
   soundIcon.textContent = gameState.soundEnabled ? "🔊" : "🔇";
   soundLabel.textContent = gameState.soundEnabled ? "ON" : "OFF";
   soundBtn.setAttribute("aria-pressed", String(gameState.soundEnabled));
+  if (gameState.soundEnabled) {
+    SoundManager.startMusic();
+  } else {
+    SoundManager.stopMusic();
+  }
 }
 
 function resetLevel() {
@@ -492,6 +580,9 @@ function startLevel(level) {
   levelCompleteScreen.classList.add("hidden");
   gameHud.classList.remove("hidden");
   updateHUDPanel();
+  if (gameState.soundEnabled) {
+    SoundManager.startMusic();
+  }
 }
 
 soundBtn.addEventListener("click", () => {
@@ -590,20 +681,24 @@ function handleMagnetAction(clickedMagnet) {
     bs.sourceMagnet = clickedMagnet;
     bs.borrowedMode = clickedMagnet.mode;
     clickedMagnet.borrowed = true;
+    SoundManager.playBorrow();
   } else if (!bs.targetMagnet) {
     if (clickedMagnet === bs.sourceMagnet) {
       // Cancel/return to origin
       returnBorrowedProperty();
+      SoundManager.playReturn();
     } else {
       // Transfer borrowed property to target magnet
       bs.targetMagnet = clickedMagnet;
       bs.originalTargetMode = clickedMagnet.mode;
       clickedMagnet.mode = bs.borrowedMode;
       clickedMagnet.hasTransferredProperty = true;
+      SoundManager.playTransfer();
     }
   } else if (clickedMagnet === bs.targetMagnet || clickedMagnet === bs.sourceMagnet) {
     // Reverse the transfer
     returnBorrowedProperty();
+    SoundManager.playReturn();
   }
 }
 
@@ -658,6 +753,7 @@ window.addEventListener("keydown", (e) => {
       if (e.key === "ArrowDown") seed.vy += impulse;
       if (e.key === "ArrowLeft") seed.vx -= impulse;
       if (e.key === "ArrowRight") seed.vx += impulse;
+      SoundManager.playSeedMove();
     }
     return;
   }
@@ -711,6 +807,19 @@ function checkSeedPlacement(seed) {
           life: 1.2,
           maxLife: 1.2,
         });
+        SoundManager.playPlantSuccess();
+        for (let i = 0; i < 10; i++) {
+          const angle = (Math.PI * 2 * i) / 10;
+          gameState.placementParticles.push({
+            x: seed.x,
+            y: seed.y,
+            vx: Math.cos(angle) * 70,
+            vy: Math.sin(angle) * 70,
+            color: seed.color,
+            life: 0.65,
+            maxLife: 0.65,
+          });
+        }
         return true;
       } else if (plot.id !== seed.id) {
         // Reject incorrect seed and push it out of the plot
@@ -825,6 +934,16 @@ function update(dt) {
     fx.y -= 24 * dt;
     if (fx.life <= 0) {
       gameState.feedbackEffects.splice(i, 1);
+    }
+  }
+
+  for (let i = gameState.placementParticles.length - 1; i >= 0; i--) {
+    const p = gameState.placementParticles[i];
+    p.life -= dt;
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    if (p.life <= 0) {
+      gameState.placementParticles.splice(i, 1);
     }
   }
 
@@ -1044,6 +1163,16 @@ function render() {
 }
 
 function drawFeedbackEffects() {
+  for (const p of gameState.placementParticles) {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
   for (const fx of gameState.feedbackEffects) {
     ctx.save();
     ctx.globalAlpha = Math.max(0, fx.life / fx.maxLife);
