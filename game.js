@@ -33,6 +33,8 @@ const gameState = {
   maxBorrowPoints: 5,
   selectedObject: null,
   hoveredObject: null,
+  levelComplete: false,
+  feedbackEffects: [],
 };
 
 const PLOT_BOUNDS = {
@@ -347,6 +349,8 @@ function resetLevel() {
   gameState.borrowPoints = cfg.borrowPoints;
   gameState.selectedObject = null;
   gameState.hoveredObject = null;
+  gameState.levelComplete = false;
+  gameState.feedbackEffects = [];
 
   const spacing = cfg.seeds.length <= 3 ? 78 : 64;
   const startOffsetY = cfg.seeds.length <= 3 ? 58 : 42;
@@ -553,14 +557,37 @@ function checkSeedPlacement(seed) {
     const insideX = seed.x >= plot.x && seed.x <= plot.x + plot.w;
     const insideY = seed.y >= plot.y && seed.y <= plot.y + plot.h;
 
-    if (insideX && insideY && plot.id === seed.id && !plot.occupied) {
-      seed.x = plot.x + plot.w / 2;
-      seed.y = plot.y + plot.h / 2;
-      seed.vx = 0;
-      seed.vy = 0;
-      seed.placed = true;
-      plot.occupied = true;
-      return true;
+    if (insideX && insideY) {
+      if (plot.id === seed.id && !plot.occupied) {
+        seed.x = plot.x + plot.w / 2;
+        seed.y = plot.y + plot.h / 2;
+        seed.vx = 0;
+        seed.vy = 0;
+        seed.placed = true;
+        plot.occupied = true;
+        gameState.feedbackEffects.push({
+          x: seed.x,
+          y: seed.y - 16,
+          text: "✓ Planted!",
+          color: "#80ed99",
+          life: 1.2,
+          maxLife: 1.2,
+        });
+        return true;
+      } else if (plot.id !== seed.id) {
+        // Reject incorrect seed and push it out of the plot
+        seed.x = plot.x - seed.radius - 4;
+        seed.vx = -Math.max(Math.abs(seed.vx), 90);
+        gameState.feedbackEffects.push({
+          x: plot.x + plot.w / 2,
+          y: plot.y - 8,
+          text: "✗ Wrong Plot",
+          color: "#ff8fa3",
+          life: 0.9,
+          maxLife: 0.9,
+        });
+        return false;
+      }
     }
   }
   return false;
@@ -635,6 +662,20 @@ function update(dt) {
 
   for (const seed of seeds) {
     checkSeedPlacement(seed);
+  }
+
+  // Update visual feedback effects
+  for (let i = gameState.feedbackEffects.length - 1; i >= 0; i--) {
+    const fx = gameState.feedbackEffects[i];
+    fx.life -= dt;
+    fx.y -= 24 * dt;
+    if (fx.life <= 0) {
+      gameState.feedbackEffects.splice(i, 1);
+    }
+  }
+
+  if (!gameState.levelComplete && allSeedsPlaced()) {
+    gameState.levelComplete = true;
   }
 }
 
@@ -824,7 +865,47 @@ function render() {
     if (gameState.currentLevel === 1) {
       drawLevel1Tutorial();
     }
+    drawFeedbackEffects();
+    if (gameState.levelComplete) {
+      drawLevelCompleteBanner();
+    }
   }
+}
+
+function drawFeedbackEffects() {
+  for (const fx of gameState.feedbackEffects) {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, fx.life / fx.maxLife);
+    ctx.fillStyle = fx.color;
+    ctx.font = "bold 13px system-ui, -apple-system, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(fx.text, fx.x, fx.y);
+    ctx.restore();
+  }
+}
+
+function drawLevelCompleteBanner() {
+  const w = 360;
+  const h = 74;
+  const x = (LOGICAL_WIDTH - w) / 2;
+  const y = 132;
+
+  ctx.fillStyle = "rgba(27, 38, 27, 0.92)";
+  ctx.fillRect(x, y, w, h);
+  ctx.strokeStyle = "#80ed99";
+  ctx.lineWidth = 3;
+  ctx.strokeRect(x, y, w, h);
+
+  ctx.fillStyle = "#d9f2b4";
+  ctx.font = "bold 20px system-ui, -apple-system, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(`Level ${gameState.currentLevel} Complete!`, LOGICAL_WIDTH / 2, y + 26);
+
+  ctx.fillStyle = "#eef5ea";
+  ctx.font = "13px system-ui, -apple-system, sans-serif";
+  ctx.fillText("All seeds planted! Press R to replay.", LOGICAL_WIDTH / 2, y + 52);
 }
 
 function drawLevel1Tutorial() {
