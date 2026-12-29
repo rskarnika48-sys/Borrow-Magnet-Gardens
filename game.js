@@ -23,6 +23,12 @@ const gameState = {
     1: true,
     2: false,
   },
+  borrowState: {
+    sourceMagnet: null,
+    borrowedMode: null,
+    targetMagnet: null,
+    originalTargetMode: null,
+  },
 };
 
 const PLOT_BOUNDS = {
@@ -174,9 +180,12 @@ class Magnet {
     this.strength = strength;
     this.range = range;
     this.radius = 20;
+    this.borrowed = false;
+    this.hasTransferredProperty = false;
   }
 
   get color() {
+    if (this.borrowed) return "#6c757d";
     return this.mode === "attract" ? "#e63946" : "#3a86ff";
   }
 
@@ -186,7 +195,7 @@ class Magnet {
    * @param {number} dt
    */
   applyForce(seed, dt) {
-    if (seed.placed) return;
+    if (seed.placed || this.borrowed || !this.mode) return;
 
     const dx = this.x - seed.x;
     const dy = this.y - seed.y;
@@ -207,21 +216,23 @@ class Magnet {
    * @param {CanvasRenderingContext2D} context
    */
   draw(context) {
-    // Magnetic field range ring
-    context.save();
-    context.strokeStyle = this.color;
-    context.globalAlpha = 0.25;
-    context.lineWidth = 2;
-    context.setLineDash([5, 5]);
-    context.beginPath();
-    context.arc(this.x, this.y, this.range, 0, Math.PI * 2);
-    context.stroke();
-    context.setLineDash([]);
-    context.restore();
+    // Magnetic field range ring (hidden while property is borrowed)
+    if (!this.borrowed) {
+      context.save();
+      context.strokeStyle = this.color;
+      context.globalAlpha = 0.25;
+      context.lineWidth = 2;
+      context.setLineDash([5, 5]);
+      context.beginPath();
+      context.arc(this.x, this.y, this.range, 0, Math.PI * 2);
+      context.stroke();
+      context.setLineDash([]);
+      context.restore();
+    }
 
     // Outer glow
     context.fillStyle = this.color;
-    context.globalAlpha = 0.18;
+    context.globalAlpha = this.borrowed ? 0.08 : 0.18;
     context.beginPath();
     context.arc(this.x, this.y, this.radius + 7, 0, Math.PI * 2);
     context.fill();
@@ -233,16 +244,17 @@ class Magnet {
     context.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
     context.fill();
 
-    context.strokeStyle = "#ffffff";
-    context.lineWidth = 2.5;
+    context.strokeStyle = this.hasTransferredProperty ? "#ffe066" : "#ffffff";
+    context.lineWidth = this.hasTransferredProperty ? 3.5 : 2.5;
     context.stroke();
 
-    // Polarity symbol (+ for attract, - for repel)
+    // Polarity symbol (+ for attract, - for repel, ? when borrowed)
     context.fillStyle = "#ffffff";
     context.font = "bold 20px system-ui, -apple-system, sans-serif";
     context.textAlign = "center";
     context.textBaseline = "middle";
-    context.fillText(this.mode === "attract" ? "+" : "−", this.x, this.y + 1);
+    const symbol = this.borrowed ? "?" : this.mode === "attract" ? "+" : "−";
+    context.fillText(symbol, this.x, this.y + 1);
   }
 }
 
@@ -297,6 +309,64 @@ closeInstructionsBtn.addEventListener("click", () => {
 
 level1Btn.addEventListener("click", () => startLevel(1));
 level2Btn.addEventListener("click", () => startLevel(2));
+
+/**
+ * Reverse any active borrow/transfer and restore original magnet properties.
+ */
+function returnBorrowedProperty() {
+  const { sourceMagnet, targetMagnet, originalTargetMode } = gameState.borrowState;
+  if (targetMagnet) {
+    targetMagnet.mode = originalTargetMode;
+    targetMagnet.hasTransferredProperty = false;
+  }
+  if (sourceMagnet) {
+    sourceMagnet.borrowed = false;
+  }
+  gameState.borrowState = {
+    sourceMagnet: null,
+    borrowedMode: null,
+    targetMagnet: null,
+    originalTargetMode: null,
+  };
+}
+
+canvas.addEventListener("click", (e) => {
+  if (gameState.screen !== "playing") return;
+
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = LOGICAL_WIDTH / rect.width;
+  const scaleY = LOGICAL_HEIGHT / rect.height;
+  const mx = (e.clientX - rect.left) * scaleX;
+  const my = (e.clientY - rect.top) * scaleY;
+
+  const clickedMagnet = magnets.find(
+    (mag) => Math.hypot(mx - mag.x, my - mag.y) <= mag.radius + 8
+  );
+  if (!clickedMagnet) return;
+
+  const bs = gameState.borrowState;
+
+  if (!bs.sourceMagnet) {
+    // Borrow property from clicked magnet
+    bs.sourceMagnet = clickedMagnet;
+    bs.borrowedMode = clickedMagnet.mode;
+    clickedMagnet.borrowed = true;
+  } else if (!bs.targetMagnet) {
+    if (clickedMagnet === bs.sourceMagnet) {
+      // Cancel/return to origin
+      returnBorrowedProperty();
+    } else {
+      // Transfer borrowed property to target magnet
+      bs.targetMagnet = clickedMagnet;
+      bs.originalTargetMode = clickedMagnet.mode;
+      clickedMagnet.mode = bs.borrowedMode;
+      clickedMagnet.hasTransferredProperty = true;
+    }
+  } else if (clickedMagnet === bs.targetMagnet || clickedMagnet === bs.sourceMagnet) {
+    // Reverse the transfer
+    returnBorrowedProperty();
+  }
+});
 
 /**
  * Check if a seed has landed in its matching destination plot.
@@ -558,13 +628,34 @@ function drawMagnetPropertiesHUD() {
     ctx.font = "bold 12px system-ui, -apple-system, sans-serif";
     ctx.textAlign = "left";
     ctx.textBaseline = "top";
-    const modeLabel = mag.mode === "attract" ? "ATTRACT (+)" : "REPEL (−)";
+    const modeLabel = mag.borrowed
+      ? "BORROWED (Unavailable)"
+      : mag.mode === "attract"
+        ? "ATTRACT (+)"
+        : "REPEL (−)";
     ctx.fillText(`${mag.name}: ${modeLabel}`, x + 34, hudY + 7);
 
     ctx.fillStyle = "#c5d9be";
     ctx.font = "11px system-ui, -apple-system, sans-serif";
     ctx.fillText(`Strength: ${mag.strength} | Range: ${mag.range}px`, x + 34, hudY + 24);
   });
+
+  // Borrow status banner
+  const bs = gameState.borrowState;
+  let statusText = "Click a magnet to BORROW its property";
+  if (bs.sourceMagnet && !bs.targetMagnet) {
+    statusText = `Holding ${bs.borrowedMode.toUpperCase()} — click another magnet to TRANSFER (or same to return)`;
+  } else if (bs.targetMagnet) {
+    statusText = `Transferred ${bs.borrowedMode.toUpperCase()} to ${bs.targetMagnet.name} — click either magnet to REVERSE`;
+  }
+
+  ctx.fillStyle = "rgba(27, 38, 27, 0.85)";
+  ctx.fillRect(hudX, hudY + cardH + 6, 492, 22);
+  ctx.fillStyle = "#d9f2b4";
+  ctx.font = "600 11px system-ui, -apple-system, sans-serif";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  ctx.fillText(statusText, hudX + 10, hudY + cardH + 17);
 }
 
 function drawCloud(x, y, scale) {
