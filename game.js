@@ -821,7 +821,43 @@ function render() {
   // Display current magnet properties HUD when playing
   if (gameState.screen === "playing") {
     drawMagnetPropertiesHUD();
+    if (gameState.currentLevel === 1) {
+      drawLevel1Tutorial();
+    }
   }
+}
+
+function drawLevel1Tutorial() {
+  const x = 688;
+  const y = 12;
+  const w = 258;
+  const h = 122;
+
+  ctx.fillStyle = "rgba(27, 38, 27, 0.88)";
+  ctx.fillRect(x, y, w, h);
+  ctx.strokeStyle = "#80ed99";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(x, y, w, h);
+
+  ctx.fillStyle = "#d9f2b4";
+  ctx.font = "bold 12px system-ui, -apple-system, sans-serif";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "top";
+  ctx.fillText("Level 1 Tutorial", x + 10, y + 8);
+
+  const lines = [
+    "1. Select: Click a magnet/seed (or 1, 2, Tab)",
+    "2. Borrow: Click a magnet (or Enter) to take",
+    "3. Transfer: Click another magnet (Esc cancels)",
+    "4. Attract (+): Pulls | Repel (−): Pushes",
+    "   Use Arrow keys to nudge selected seed",
+  ];
+
+  ctx.fillStyle = "#eef5ea";
+  ctx.font = "10.5px system-ui, -apple-system, sans-serif";
+  lines.forEach((line, idx) => {
+    ctx.fillText(line, x + 10, y + 28 + idx * 17);
+  });
 }
 
 function drawMagnetPropertiesHUD() {
