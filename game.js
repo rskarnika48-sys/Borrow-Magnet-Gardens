@@ -75,9 +75,9 @@ const LEVEL_CONFIGS = {
       { id: "mint", label: "Mint", color: "#80ed99" },
     ],
     magnets: [
-      { id: "mag-1", name: "North Pull", mode: "attract", x: 355, y: 285, strength: 440, range: 160 },
-      { id: "mag-2", name: "Center Push", mode: "repel", x: 485, y: 365, strength: 460, range: 155 },
-      { id: "mag-3", name: "South Pull", mode: "attract", x: 615, y: 435, strength: 440, range: 160 },
+      { id: "mag-1", name: "North Push", mode: "repel", x: 355, y: 285, strength: 440, range: 160 },
+      { id: "mag-2", name: "Center Pull", mode: "attract", x: 485, y: 365, strength: 460, range: 165 },
+      { id: "mag-3", name: "South Push", mode: "repel", x: 615, y: 435, strength: 440, range: 160 },
     ],
     obstacles: [
       { x: 410, y: 245, w: 22, h: 80, vy: 55, minY: 232, maxY: 392 },
@@ -1065,11 +1065,13 @@ function drawLevel1Tutorial() {
 function drawMagnetPropertiesHUD() {
   const hudX = 16;
   const hudY = 14;
-  const cardW = 240;
+  const totalW = 492;
+  const gap = 8;
+  const cardW = Math.floor((totalW - gap * (magnets.length - 1)) / magnets.length);
   const cardH = 44;
 
   magnets.forEach((mag, idx) => {
-    const x = hudX + idx * (cardW + 12);
+    const x = hudX + idx * (cardW + gap);
     ctx.fillStyle = "rgba(27, 38, 27, 0.85)";
     ctx.fillRect(x, hudY, cardW, cardH);
 
