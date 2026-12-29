@@ -154,6 +154,119 @@ class Seed {
 
 let seeds = seedStartPositions.map((pos) => new Seed(pos, pos.x, pos.y));
 
+class Magnet {
+  /**
+   * @param {object} opts
+   * @param {string} opts.id
+   * @param {string} opts.name
+   * @param {"attract"|"repel"} opts.mode
+   * @param {number} opts.x
+   * @param {number} opts.y
+   * @param {number} [opts.strength]
+   * @param {number} [opts.range]
+   */
+  constructor({ id, name, mode, x, y, strength = 420, range = 170 }) {
+    this.id = id;
+    this.name = name;
+    this.mode = mode;
+    this.x = x;
+    this.y = y;
+    this.strength = strength;
+    this.range = range;
+    this.radius = 20;
+  }
+
+  get color() {
+    return this.mode === "attract" ? "#e63946" : "#3a86ff";
+  }
+
+  /**
+   * Apply attraction or repulsion force to an unplaced seed within range.
+   * @param {Seed} seed
+   * @param {number} dt
+   */
+  applyForce(seed, dt) {
+    if (seed.placed) return;
+
+    const dx = this.x - seed.x;
+    const dy = this.y - seed.y;
+    const dist = Math.hypot(dx, dy);
+
+    if (dist === 0 || dist > this.range) return;
+
+    const falloff = 1 - dist / this.range;
+    const direction = this.mode === "attract" ? 1 : -1;
+    const accel = this.strength * falloff * direction;
+
+    seed.vx += (dx / dist) * accel * dt;
+    seed.vy += (dy / dist) * accel * dt;
+  }
+
+  /**
+   * Draw the magnet, its field range ring, and its polarity indicator.
+   * @param {CanvasRenderingContext2D} context
+   */
+  draw(context) {
+    // Magnetic field range ring
+    context.save();
+    context.strokeStyle = this.color;
+    context.globalAlpha = 0.25;
+    context.lineWidth = 2;
+    context.setLineDash([5, 5]);
+    context.beginPath();
+    context.arc(this.x, this.y, this.range, 0, Math.PI * 2);
+    context.stroke();
+    context.setLineDash([]);
+    context.restore();
+
+    // Outer glow
+    context.fillStyle = this.color;
+    context.globalAlpha = 0.18;
+    context.beginPath();
+    context.arc(this.x, this.y, this.radius + 7, 0, Math.PI * 2);
+    context.fill();
+    context.globalAlpha = 1;
+
+    // Magnet body
+    context.fillStyle = this.color;
+    context.beginPath();
+    context.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+    context.fill();
+
+    context.strokeStyle = "#ffffff";
+    context.lineWidth = 2.5;
+    context.stroke();
+
+    // Polarity symbol (+ for attract, - for repel)
+    context.fillStyle = "#ffffff";
+    context.font = "bold 20px system-ui, -apple-system, sans-serif";
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.fillText(this.mode === "attract" ? "+" : "−", this.x, this.y + 1);
+  }
+}
+
+const magnets = [
+  new Magnet({
+    id: "mag-attract",
+    name: "Pull Magnet",
+    mode: "attract",
+    x: 410,
+    y: 315,
+    strength: 450,
+    range: 170,
+  }),
+  new Magnet({
+    id: "mag-repel",
+    name: "Push Magnet",
+    mode: "repel",
+    x: 560,
+    y: 410,
+    strength: 450,
+    range: 160,
+  }),
+];
+
 let lastTime = 0;
 
 function updateSoundUI() {
@@ -225,6 +338,9 @@ function update(dt) {
   if (gameState.screen !== "playing") return;
 
   for (const seed of seeds) {
+    for (const magnet of magnets) {
+      magnet.applyForce(seed, dt);
+    }
     seed.update(dt);
     checkSeedPlacement(seed);
   }
@@ -384,6 +500,11 @@ function render() {
     }
   }
 
+  // Draw magnets
+  for (const magnet of magnets) {
+    magnet.draw(ctx);
+  }
+
   // Draw active seeds
   for (const seed of seeds) {
     seed.draw(ctx);
@@ -404,6 +525,46 @@ function render() {
   for (const [cx, cy] of corners) {
     ctx.fillRect(cx, cy, 16, 16);
   }
+
+  // Display current magnet properties HUD when playing
+  if (gameState.screen === "playing") {
+    drawMagnetPropertiesHUD();
+  }
+}
+
+function drawMagnetPropertiesHUD() {
+  const hudX = 16;
+  const hudY = 14;
+  const cardW = 240;
+  const cardH = 44;
+
+  magnets.forEach((mag, idx) => {
+    const x = hudX + idx * (cardW + 12);
+    ctx.fillStyle = "rgba(27, 38, 27, 0.85)";
+    ctx.fillRect(x, hudY, cardW, cardH);
+
+    ctx.strokeStyle = mag.color;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x, hudY, cardW, cardH);
+
+    // Color badge
+    ctx.fillStyle = mag.color;
+    ctx.beginPath();
+    ctx.arc(x + 18, hudY + cardH / 2, 8, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Text properties
+    ctx.fillStyle = "#f2f7ef";
+    ctx.font = "bold 12px system-ui, -apple-system, sans-serif";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+    const modeLabel = mag.mode === "attract" ? "ATTRACT (+)" : "REPEL (−)";
+    ctx.fillText(`${mag.name}: ${modeLabel}`, x + 34, hudY + 7);
+
+    ctx.fillStyle = "#c5d9be";
+    ctx.font = "11px system-ui, -apple-system, sans-serif";
+    ctx.fillText(`Strength: ${mag.strength} | Range: ${mag.range}px`, x + 34, hudY + 24);
+  });
 }
 
 function drawCloud(x, y, scale) {
