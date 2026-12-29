@@ -540,7 +540,14 @@ function unlockLevel2() {
 
 function showLevelCompleteScreen() {
   const score = seeds.length * 100 + gameState.borrowPoints * 50;
-  completeTitle.textContent = `Level ${gameState.currentLevel} Complete!`;
+  const isFinalLevel = gameState.currentLevel >= Object.keys(LEVEL_CONFIGS).length;
+
+  completeTitle.textContent = isFinalLevel
+    ? "Garden Mastered!"
+    : `Level ${gameState.currentLevel} Complete!`;
+  document.getElementById("completeSubtitle").textContent = isFinalLevel
+    ? "Congratulations! You completed all levels of Borrow Magnet Garden!"
+    : "All seeds planted in their matching plots!";
   finalScoreEl.textContent = String(score);
 
   if (gameState.currentLevel === 1) {
