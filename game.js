@@ -50,6 +50,8 @@ const gameState = {
   maxBorrowPoints: 5,
   selectedObject: null,
   hoveredObject: null,
+  draggingMagnet: null,
+  dragMoved: false,
   paused: false,
   levelComplete: false,
   levelFailed: false,
@@ -689,11 +691,36 @@ function findObjectAt(x, y) {
   return seeds.find((s) => Math.hypot(x - s.x, y - s.y) <= s.radius + 4) || null;
 }
 
+canvas.addEventListener("mousedown", (e) => {
+  if (gameState.screen !== "playing" || gameState.paused) return;
+  const { x, y } = getCanvasCoords(e);
+  const mag = magnets.find((m) => Math.hypot(x - m.x, y - m.y) <= m.radius + 8);
+  if (mag) {
+    gameState.draggingMagnet = mag;
+    gameState.selectedObject = mag;
+    gameState.dragMoved = false;
+  }
+});
+
 canvas.addEventListener("mousemove", (e) => {
   if (gameState.screen !== "playing") return;
   const { x, y } = getCanvasCoords(e);
+
+  if (gameState.draggingMagnet) {
+    const mag = gameState.draggingMagnet;
+    mag.x = Math.max(PLOT_BOUNDS.x + mag.radius, Math.min(PLOT_BOUNDS.x + PLOT_BOUNDS.w - mag.radius, x));
+    mag.y = Math.max(PLOT_BOUNDS.y + mag.radius, Math.min(PLOT_BOUNDS.y + PLOT_BOUNDS.h - mag.radius, y));
+    gameState.dragMoved = true;
+    canvas.style.cursor = "grabbing";
+    return;
+  }
+
   gameState.hoveredObject = findObjectAt(x, y);
   canvas.style.cursor = gameState.hoveredObject ? "pointer" : "default";
+});
+
+window.addEventListener("mouseup", () => {
+  gameState.draggingMagnet = null;
 });
 
 function handleMagnetAction(clickedMagnet) {
@@ -731,6 +758,10 @@ function handleMagnetAction(clickedMagnet) {
 
 canvas.addEventListener("click", (e) => {
   if (gameState.screen !== "playing") return;
+  if (gameState.dragMoved) {
+    gameState.dragMoved = false;
+    return;
+  }
 
   const { x: mx, y: my } = getCanvasCoords(e);
   const clickedObject = findObjectAt(mx, my);
@@ -766,21 +797,21 @@ window.addEventListener("keydown", (e) => {
     return;
   }
 
-  // Arrow keys to navigate/move the selected seed
+  // Arrow keys to move the selected magnet (seeds move only via magnetic attraction/repulsion)
   if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) {
     e.preventDefault();
-    if (!(gameState.selectedObject instanceof Seed) || gameState.selectedObject.placed) {
-      const firstUnplaced = seeds.find((s) => !s.placed);
-      if (firstUnplaced) gameState.selectedObject = firstUnplaced;
+    if (!(gameState.selectedObject instanceof Magnet)) {
+      gameState.selectedObject = magnets[0] || null;
     }
-    const seed = gameState.selectedObject;
-    if (seed instanceof Seed && !seed.placed) {
-      const impulse = 180;
-      if (e.key === "ArrowUp") seed.vy -= impulse;
-      if (e.key === "ArrowDown") seed.vy += impulse;
-      if (e.key === "ArrowLeft") seed.vx -= impulse;
-      if (e.key === "ArrowRight") seed.vx += impulse;
-      SoundManager.playSeedMove();
+    const mag = gameState.selectedObject;
+    if (mag instanceof Magnet) {
+      const step = 18;
+      if (e.key === "ArrowUp") mag.y -= step;
+      if (e.key === "ArrowDown") mag.y += step;
+      if (e.key === "ArrowLeft") mag.x -= step;
+      if (e.key === "ArrowRight") mag.x += step;
+      mag.x = Math.max(PLOT_BOUNDS.x + mag.radius, Math.min(PLOT_BOUNDS.x + PLOT_BOUNDS.w - mag.radius, mag.x));
+      mag.y = Math.max(PLOT_BOUNDS.y + mag.radius, Math.min(PLOT_BOUNDS.y + PLOT_BOUNDS.h - mag.radius, mag.y));
     }
     return;
   }
