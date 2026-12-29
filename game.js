@@ -24,6 +24,9 @@ const hudSelectedEl = document.getElementById("hudSelected");
 const hudBorrowedEl = document.getElementById("hudBorrowed");
 const pauseBtn = document.getElementById("pauseBtn");
 const restartBtn = document.getElementById("restartBtn");
+const gameOverScreen = document.getElementById("gameOverScreen");
+const retryLevelBtn = document.getElementById("retryLevelBtn");
+const loseMenuBtn = document.getElementById("loseMenuBtn");
 
 const GAME_TITLE = "Borrow Magnet Garden";
 const LOGICAL_WIDTH = canvas.width;
@@ -49,6 +52,7 @@ const gameState = {
   hoveredObject: null,
   paused: false,
   levelComplete: false,
+  levelFailed: false,
   feedbackEffects: [],
   placementParticles: [],
 };
@@ -495,7 +499,10 @@ function resetLevel() {
   gameState.selectedObject = null;
   gameState.hoveredObject = null;
   gameState.levelComplete = false;
+  gameState.levelFailed = false;
   gameState.feedbackEffects = [];
+  gameState.placementParticles = [];
+  gameOverScreen.classList.add("hidden");
 
   const spacing = cfg.seeds.length <= 3 ? 78 : 64;
   const startOffsetY = cfg.seeds.length <= 3 ? 58 : 42;
@@ -626,6 +633,19 @@ restartBtn.addEventListener("click", () => {
   gameState.paused = false;
   resetLevel();
   updateHUDPanel();
+});
+
+retryLevelBtn.addEventListener("click", () => {
+  gameState.paused = false;
+  resetLevel();
+  updateHUDPanel();
+});
+
+loseMenuBtn.addEventListener("click", () => {
+  gameOverScreen.classList.add("hidden");
+  gameHud.classList.add("hidden");
+  gameState.screen = "start";
+  startScreen.classList.remove("hidden");
 });
 
 /**
@@ -950,6 +970,15 @@ function update(dt) {
   if (!gameState.levelComplete && allSeedsPlaced()) {
     gameState.levelComplete = true;
     showLevelCompleteScreen();
+  } else if (
+    !gameState.levelComplete &&
+    !gameState.levelFailed &&
+    gameState.borrowPoints <= 0 &&
+    !gameState.borrowState.sourceMagnet &&
+    seeds.every((s) => s.placed || (Math.abs(s.vx) < 1 && Math.abs(s.vy) < 1))
+  ) {
+    gameState.levelFailed = true;
+    gameOverScreen.classList.remove("hidden");
   }
 }
 

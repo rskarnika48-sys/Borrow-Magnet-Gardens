@@ -79,9 +79,21 @@
           <span id="finalScore" class="score-value">0</span>
         </div>
         <div class="complete-actions">
-          <button id="nextLevelBtn" class="primary-btn" type="button">Next Level</button>
+          <button id="nextLevelBtn" class="primary-btn" type="button">Continue</button>
           <button id="replayLevelBtn" class="icon-btn" type="button">Replay</button>
           <button id="backToMenuBtn" class="icon-btn" type="button">Main Menu</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Lose / Out of Resources Overlay -->
+    <section id="gameOverScreen" class="start-screen hidden" aria-label="Level Failed Screen">
+      <div class="start-card">
+        <h1 class="game-title" style="color: #ff8fa3;">Out of Borrow Points!</h1>
+        <p class="subtitle">You ran out of borrowing resources before planting all seeds.</p>
+        <div class="complete-actions">
+          <button id="retryLevelBtn" class="primary-btn" type="button">Retry Level</button>
+          <button id="loseMenuBtn" class="icon-btn" type="button">Main Menu</button>
         </div>
       </div>
     </section>
