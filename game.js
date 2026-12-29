@@ -52,7 +52,107 @@ const destinationPlots = SEED_CONFIGS.map((cfg, index) => ({
   y: PLOT_BOUNDS.y + 22 + index * 64,
   w: 56,
   h: 44,
+  occupied: false,
 }));
+
+class Seed {
+  /**
+   * @param {object} config
+   * @param {number} x
+   * @param {number} y
+   */
+  constructor(config, x, y) {
+    this.id = config.id;
+    this.label = config.label;
+    this.color = config.color;
+    this.x = x;
+    this.y = y;
+    this.vx = 0;
+    this.vy = 0;
+    this.radius = 16;
+    this.friction = 0.92;
+    this.placed = false;
+  }
+
+  /**
+   * Apply simple movement physics and keep the seed inside the garden bed.
+   * @param {number} dt
+   */
+  update(dt) {
+    if (this.placed) return;
+
+    this.x += this.vx * dt;
+    this.y += this.vy * dt;
+
+    // Frame-rate independent damping
+    const damping = Math.pow(this.friction, dt * 60);
+    this.vx *= damping;
+    this.vy *= damping;
+
+    if (Math.abs(this.vx) < 0.5) this.vx = 0;
+    if (Math.abs(this.vy) < 0.5) this.vy = 0;
+
+    // Clamp within playing area
+    const minX = PLOT_BOUNDS.x + this.radius;
+    const maxX = PLOT_BOUNDS.x + PLOT_BOUNDS.w - this.radius;
+    const minY = PLOT_BOUNDS.y + this.radius;
+    const maxY = PLOT_BOUNDS.y + PLOT_BOUNDS.h - this.radius;
+
+    if (this.x < minX) {
+      this.x = minX;
+      this.vx *= -0.4;
+    } else if (this.x > maxX) {
+      this.x = maxX;
+      this.vx *= -0.4;
+    }
+
+    if (this.y < minY) {
+      this.y = minY;
+      this.vy *= -0.4;
+    } else if (this.y > maxY) {
+      this.y = maxY;
+      this.vy *= -0.4;
+    }
+  }
+
+  /**
+   * Draw the seed with a distinct color, outline, highlight, and identity letter.
+   * @param {CanvasRenderingContext2D} context
+   */
+  draw(context) {
+    // Drop shadow
+    context.fillStyle = "rgba(0, 0, 0, 0.35)";
+    context.beginPath();
+    context.arc(this.x + 2, this.y + 3, this.radius, 0, Math.PI * 2);
+    context.fill();
+
+    // Main seed body
+    context.fillStyle = this.color;
+    context.beginPath();
+    context.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+    context.fill();
+
+    // Crisp outer border
+    context.strokeStyle = "#1f140c";
+    context.lineWidth = 2.5;
+    context.stroke();
+
+    // Top-left highlight
+    context.fillStyle = "rgba(255, 255, 255, 0.4)";
+    context.beginPath();
+    context.arc(this.x - 5, this.y - 5, this.radius * 0.3, 0, Math.PI * 2);
+    context.fill();
+
+    // Identity initial
+    context.fillStyle = "#1b261b";
+    context.font = "bold 13px system-ui, -apple-system, sans-serif";
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.fillText(this.label[0], this.x, this.y + 1);
+  }
+}
+
+let seeds = seedStartPositions.map((pos) => new Seed(pos, pos.x, pos.y));
 
 let lastTime = 0;
 
@@ -86,12 +186,48 @@ level1Btn.addEventListener("click", () => startLevel(1));
 level2Btn.addEventListener("click", () => startLevel(2));
 
 /**
+ * Check if a seed has landed in its matching destination plot.
+ * @param {Seed} seed
+ * @returns {boolean} True if placement succeeded.
+ */
+function checkSeedPlacement(seed) {
+  if (seed.placed) return false;
+
+  for (const plot of destinationPlots) {
+    const insideX = seed.x >= plot.x && seed.x <= plot.x + plot.w;
+    const insideY = seed.y >= plot.y && seed.y <= plot.y + plot.h;
+
+    if (insideX && insideY && plot.id === seed.id && !plot.occupied) {
+      seed.x = plot.x + plot.w / 2;
+      seed.y = plot.y + plot.h / 2;
+      seed.vx = 0;
+      seed.vy = 0;
+      seed.placed = true;
+      plot.occupied = true;
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * @returns {boolean} True when all destination plots have their matching seed.
+ */
+function allSeedsPlaced() {
+  return destinationPlots.every((plot) => plot.occupied);
+}
+
+/**
  * Update game state.
  * @param {number} dt - Delta time in seconds.
  */
 function update(dt) {
-  // Phase 1: Environment setup only
-  void dt;
+  if (gameState.screen !== "playing") return;
+
+  for (const seed of seeds) {
+    seed.update(dt);
+    checkSeedPlacement(seed);
+  }
 }
 
 /**
@@ -205,40 +341,52 @@ function render() {
   ctx.stroke();
   ctx.setLineDash([]);
 
-  // Seed starting positions
+  // Seed starting pads
   for (const pos of seedStartPositions) {
-    // Starting pad
     ctx.fillStyle = "#3d2616";
     ctx.beginPath();
     ctx.arc(pos.x, pos.y, pos.radius + 4, 0, Math.PI * 2);
     ctx.fill();
-
-    // Seed
-    ctx.fillStyle = pos.color;
-    ctx.beginPath();
-    ctx.arc(pos.x, pos.y, pos.radius - 4, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = "#2b1a0e";
-    ctx.lineWidth = 2;
-    ctx.stroke();
   }
 
   // Matching destination plots
   for (const dest of destinationPlots) {
-    ctx.fillStyle = "#3d2616";
+    ctx.fillStyle = dest.occupied ? "rgba(70, 134, 57, 0.35)" : "#3d2616";
     ctx.fillRect(dest.x, dest.y, dest.w, dest.h);
 
     ctx.strokeStyle = dest.color;
-    ctx.lineWidth = 3;
+    ctx.lineWidth = dest.occupied ? 4 : 3;
     ctx.strokeRect(dest.x, dest.y, dest.w, dest.h);
 
-    // Inner matching indicator dot
-    ctx.fillStyle = dest.color;
-    ctx.globalAlpha = 0.45;
-    ctx.beginPath();
-    ctx.arc(dest.x + dest.w / 2, dest.y + dest.h / 2, 10, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.globalAlpha = 1;
+    const cx = dest.x + dest.w / 2;
+    const cy = dest.y + dest.h / 2;
+
+    if (!dest.occupied) {
+      // Inner matching indicator dot + initial
+      ctx.fillStyle = dest.color;
+      ctx.globalAlpha = 0.28;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 13, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 0.85;
+      ctx.font = "bold 12px system-ui, -apple-system, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(dest.label[0], cx, cy + 1);
+      ctx.globalAlpha = 1;
+    } else {
+      // Completed plot indicator
+      ctx.fillStyle = "#d9f2b4";
+      ctx.font = "bold 14px system-ui, -apple-system, sans-serif";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "top";
+      ctx.fillText("✓", dest.x + dest.w - 4, dest.y + 3);
+    }
+  }
+
+  // Draw active seeds
+  for (const seed of seeds) {
+    seed.draw(ctx);
   }
 
   // Border highlight & corner posts
