@@ -42,24 +42,35 @@ const PLOT_BOUNDS = {
   h: LOGICAL_HEIGHT - 222 - 36,
 };
 
-const SEED_CONFIGS = [
-  { id: "sunflower", label: "Sunflower", color: "#ffd166" },
-  { id: "rose", label: "Rose", color: "#ff7eb6" },
-  { id: "lavender", label: "Lavender", color: "#b388eb" },
-  { id: "mint", label: "Mint", color: "#80ed99" },
-];
+const LEVEL_CONFIGS = {
+  1: {
+    name: "Sunny Lawn",
+    borrowPoints: 5,
+    seeds: [
+      { id: "sunflower", label: "Sunflower", color: "#ffd166" },
+      { id: "rose", label: "Rose", color: "#ff7eb6" },
+      { id: "mint", label: "Mint", color: "#80ed99" },
+    ],
+    magnets: [
+      { id: "mag-attract", name: "Pull Magnet", mode: "attract", x: 420, y: 310, strength: 400, range: 175 },
+      { id: "mag-repel", name: "Push Magnet", mode: "repel", x: 560, y: 400, strength: 400, range: 165 },
+    ],
+  },
+};
 
-const seedStartPositions = SEED_CONFIGS.map((cfg, index) => ({
+const SEED_CONFIGS = LEVEL_CONFIGS[1].seeds;
+
+let seedStartPositions = SEED_CONFIGS.map((cfg, index) => ({
   ...cfg,
   x: PLOT_BOUNDS.x + 74,
-  y: PLOT_BOUNDS.y + 42 + index * 64,
+  y: PLOT_BOUNDS.y + 58 + index * 78,
   radius: 18,
 }));
 
-const destinationPlots = SEED_CONFIGS.map((cfg, index) => ({
+let destinationPlots = SEED_CONFIGS.map((cfg, index) => ({
   ...cfg,
   x: PLOT_BOUNDS.x + PLOT_BOUNDS.w - 94,
-  y: PLOT_BOUNDS.y + 22 + index * 64,
+  y: PLOT_BOUNDS.y + 38 + index * 78,
   w: 56,
   h: 44,
   occupied: false,
@@ -319,26 +330,7 @@ class Magnet {
   }
 }
 
-const magnets = [
-  new Magnet({
-    id: "mag-attract",
-    name: "Pull Magnet",
-    mode: "attract",
-    x: 410,
-    y: 315,
-    strength: 450,
-    range: 170,
-  }),
-  new Magnet({
-    id: "mag-repel",
-    name: "Push Magnet",
-    mode: "repel",
-    x: 560,
-    y: 410,
-    strength: 450,
-    range: 160,
-  }),
-];
+let magnets = LEVEL_CONFIGS[1].magnets.map((cfg) => new Magnet(cfg));
 
 let lastTime = 0;
 
@@ -349,15 +341,34 @@ function updateSoundUI() {
 }
 
 function resetLevel() {
+  const cfg = LEVEL_CONFIGS[gameState.currentLevel] || LEVEL_CONFIGS[1];
   returnBorrowedProperty();
-  gameState.borrowPoints = gameState.maxBorrowPoints;
+  gameState.maxBorrowPoints = cfg.borrowPoints;
+  gameState.borrowPoints = cfg.borrowPoints;
   gameState.selectedObject = null;
   gameState.hoveredObject = null;
 
+  const spacing = cfg.seeds.length <= 3 ? 78 : 64;
+  const startOffsetY = cfg.seeds.length <= 3 ? 58 : 42;
+
+  seedStartPositions = cfg.seeds.map((s, index) => ({
+    ...s,
+    x: PLOT_BOUNDS.x + 74,
+    y: PLOT_BOUNDS.y + startOffsetY + index * spacing,
+    radius: 18,
+  }));
+
+  destinationPlots = cfg.seeds.map((s, index) => ({
+    ...s,
+    x: PLOT_BOUNDS.x + PLOT_BOUNDS.w - 94,
+    y: PLOT_BOUNDS.y + (startOffsetY - 20) + index * spacing,
+    w: 56,
+    h: 44,
+    occupied: false,
+  }));
+
   seeds = seedStartPositions.map((pos) => new Seed(pos, pos.x, pos.y));
-  for (const plot of destinationPlots) {
-    plot.occupied = false;
-  }
+  magnets = cfg.magnets.map((m) => new Magnet(m));
 }
 
 function startLevel(level) {
