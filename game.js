@@ -29,6 +29,8 @@ const gameState = {
     targetMagnet: null,
     originalTargetMode: null,
   },
+  selectedObject: null,
+  hoveredObject: null,
 };
 
 const PLOT_BOUNDS = {
@@ -155,6 +157,21 @@ class Seed {
     context.textAlign = "center";
     context.textBaseline = "middle";
     context.fillText(this.label[0], this.x, this.y + 1);
+
+    // Selection / hover indicator
+    if (gameState.selectedObject === this) {
+      context.strokeStyle = "#ffe066";
+      context.lineWidth = 3;
+      context.beginPath();
+      context.arc(this.x, this.y, this.radius + 5, 0, Math.PI * 2);
+      context.stroke();
+    } else if (gameState.hoveredObject === this) {
+      context.strokeStyle = "rgba(255, 255, 255, 0.7)";
+      context.lineWidth = 2;
+      context.beginPath();
+      context.arc(this.x, this.y, this.radius + 4, 0, Math.PI * 2);
+      context.stroke();
+    }
   }
 }
 
@@ -255,6 +272,23 @@ class Magnet {
     context.textBaseline = "middle";
     const symbol = this.borrowed ? "?" : this.mode === "attract" ? "+" : "−";
     context.fillText(symbol, this.x, this.y + 1);
+
+    // Selection / hover indicator
+    if (gameState.selectedObject === this) {
+      context.strokeStyle = "#ffe066";
+      context.lineWidth = 3;
+      context.setLineDash([4, 3]);
+      context.beginPath();
+      context.arc(this.x, this.y, this.radius + 9, 0, Math.PI * 2);
+      context.stroke();
+      context.setLineDash([]);
+    } else if (gameState.hoveredObject === this) {
+      context.strokeStyle = "rgba(255, 255, 255, 0.75)";
+      context.lineWidth = 2;
+      context.beginPath();
+      context.arc(this.x, this.y, this.radius + 7, 0, Math.PI * 2);
+      context.stroke();
+    }
   }
 }
 
@@ -330,19 +364,36 @@ function returnBorrowedProperty() {
   };
 }
 
+function getCanvasCoords(e) {
+  const rect = canvas.getBoundingClientRect();
+  return {
+    x: (e.clientX - rect.left) * (LOGICAL_WIDTH / rect.width),
+    y: (e.clientY - rect.top) * (LOGICAL_HEIGHT / rect.height),
+  };
+}
+
+function findObjectAt(x, y) {
+  const mag = magnets.find((m) => Math.hypot(x - m.x, y - m.y) <= m.radius + 8);
+  if (mag) return mag;
+  return seeds.find((s) => Math.hypot(x - s.x, y - s.y) <= s.radius + 4) || null;
+}
+
+canvas.addEventListener("mousemove", (e) => {
+  if (gameState.screen !== "playing") return;
+  const { x, y } = getCanvasCoords(e);
+  gameState.hoveredObject = findObjectAt(x, y);
+  canvas.style.cursor = gameState.hoveredObject ? "pointer" : "default";
+});
+
 canvas.addEventListener("click", (e) => {
   if (gameState.screen !== "playing") return;
 
-  const rect = canvas.getBoundingClientRect();
-  const scaleX = LOGICAL_WIDTH / rect.width;
-  const scaleY = LOGICAL_HEIGHT / rect.height;
-  const mx = (e.clientX - rect.left) * scaleX;
-  const my = (e.clientY - rect.top) * scaleY;
+  const { x: mx, y: my } = getCanvasCoords(e);
+  const clickedObject = findObjectAt(mx, my);
+  gameState.selectedObject = clickedObject;
 
-  const clickedMagnet = magnets.find(
-    (mag) => Math.hypot(mx - mag.x, my - mag.y) <= mag.radius + 8
-  );
-  if (!clickedMagnet) return;
+  if (!(clickedObject instanceof Magnet)) return;
+  const clickedMagnet = clickedObject;
 
   const bs = gameState.borrowState;
 
