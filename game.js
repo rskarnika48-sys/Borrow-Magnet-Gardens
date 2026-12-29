@@ -577,8 +577,8 @@ canvas.addEventListener("click", (e) => {
 window.addEventListener("keydown", (e) => {
   if (gameState.screen !== "playing") return;
 
-  // Number shortcuts 1 & 2 to select magnets
-  if (e.key === "1" || e.key === "2") {
+  // Number shortcuts 1, 2, 3 to select magnets
+  if (e.key === "1" || e.key === "2" || e.key === "3") {
     const idx = Number(e.key) - 1;
     if (magnets[idx]) {
       gameState.selectedObject = magnets[idx];
