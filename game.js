@@ -25,6 +25,35 @@ const gameState = {
   },
 };
 
+const PLOT_BOUNDS = {
+  x: 72,
+  y: 222,
+  w: LOGICAL_WIDTH - 144,
+  h: LOGICAL_HEIGHT - 222 - 36,
+};
+
+const SEED_CONFIGS = [
+  { id: "sunflower", label: "Sunflower", color: "#ffd166" },
+  { id: "rose", label: "Rose", color: "#ff7eb6" },
+  { id: "lavender", label: "Lavender", color: "#b388eb" },
+  { id: "mint", label: "Mint", color: "#80ed99" },
+];
+
+const seedStartPositions = SEED_CONFIGS.map((cfg, index) => ({
+  ...cfg,
+  x: PLOT_BOUNDS.x + 74,
+  y: PLOT_BOUNDS.y + 42 + index * 64,
+  radius: 18,
+}));
+
+const destinationPlots = SEED_CONFIGS.map((cfg, index) => ({
+  ...cfg,
+  x: PLOT_BOUNDS.x + PLOT_BOUNDS.w - 94,
+  y: PLOT_BOUNDS.y + 22 + index * 64,
+  w: 56,
+  h: 44,
+}));
+
 let lastTime = 0;
 
 function updateSoundUI() {
@@ -136,10 +165,7 @@ function render() {
   drawFlower(790, 196, "#a8e6cf");
 
   // 5. Clear central playing area (soil garden bed + wooden border)
-  const plotX = 72;
-  const plotY = 222;
-  const plotW = LOGICAL_WIDTH - plotX * 2;
-  const plotH = LOGICAL_HEIGHT - plotY - 36;
+  const { x: plotX, y: plotY, w: plotW, h: plotH } = PLOT_BOUNDS;
 
   // Outer wooden border
   ctx.fillStyle = "#6e472b";
@@ -153,6 +179,66 @@ function render() {
   ctx.fillStyle = "rgba(38, 22, 12, 0.25)";
   for (let y = plotY + 28; y < plotY + plotH - 16; y += 36) {
     ctx.fillRect(plotX + 18, y, plotW - 36, 10);
+  }
+
+  // Garden sections: Left (Seed Start), Center (Movement Space), Right (Destination Plots)
+  const startZoneW = 148;
+  const destZoneW = 148;
+
+  // Left section: Seed Starting Zone
+  ctx.fillStyle = "rgba(255, 255, 255, 0.05)";
+  ctx.fillRect(plotX + 8, plotY + 8, startZoneW, plotH - 16);
+
+  // Right section: Destination Plots Zone
+  ctx.fillStyle = "rgba(255, 255, 255, 0.05)";
+  ctx.fillRect(plotX + plotW - destZoneW - 8, plotY + 8, destZoneW, plotH - 16);
+
+  // Section dividers
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.16)";
+  ctx.lineWidth = 2;
+  ctx.setLineDash([6, 6]);
+  ctx.beginPath();
+  ctx.moveTo(plotX + startZoneW + 14, plotY + 12);
+  ctx.lineTo(plotX + startZoneW + 14, plotY + plotH - 12);
+  ctx.moveTo(plotX + plotW - destZoneW - 14, plotY + 12);
+  ctx.lineTo(plotX + plotW - destZoneW - 14, plotY + plotH - 12);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Seed starting positions
+  for (const pos of seedStartPositions) {
+    // Starting pad
+    ctx.fillStyle = "#3d2616";
+    ctx.beginPath();
+    ctx.arc(pos.x, pos.y, pos.radius + 4, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Seed
+    ctx.fillStyle = pos.color;
+    ctx.beginPath();
+    ctx.arc(pos.x, pos.y, pos.radius - 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#2b1a0e";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+
+  // Matching destination plots
+  for (const dest of destinationPlots) {
+    ctx.fillStyle = "#3d2616";
+    ctx.fillRect(dest.x, dest.y, dest.w, dest.h);
+
+    ctx.strokeStyle = dest.color;
+    ctx.lineWidth = 3;
+    ctx.strokeRect(dest.x, dest.y, dest.w, dest.h);
+
+    // Inner matching indicator dot
+    ctx.fillStyle = dest.color;
+    ctx.globalAlpha = 0.45;
+    ctx.beginPath();
+    ctx.arc(dest.x + dest.w / 2, dest.y + dest.h / 2, 10, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
   }
 
   // Border highlight & corner posts
