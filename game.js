@@ -29,6 +29,8 @@ const gameState = {
     targetMagnet: null,
     originalTargetMode: null,
   },
+  borrowPoints: 5,
+  maxBorrowPoints: 5,
   selectedObject: null,
   hoveredObject: null,
 };
@@ -346,9 +348,22 @@ function updateSoundUI() {
   soundBtn.setAttribute("aria-pressed", String(gameState.soundEnabled));
 }
 
+function resetLevel() {
+  returnBorrowedProperty();
+  gameState.borrowPoints = gameState.maxBorrowPoints;
+  gameState.selectedObject = null;
+  gameState.hoveredObject = null;
+
+  seeds = seedStartPositions.map((pos) => new Seed(pos, pos.x, pos.y));
+  for (const plot of destinationPlots) {
+    plot.occupied = false;
+  }
+}
+
 function startLevel(level) {
   if (!gameState.unlockedLevels[level]) return;
   gameState.currentLevel = level;
+  resetLevel();
   gameState.screen = "playing";
   startScreen.classList.add("hidden");
 }
@@ -414,7 +429,11 @@ function handleMagnetAction(clickedMagnet) {
   const bs = gameState.borrowState;
 
   if (!bs.sourceMagnet) {
-    // Borrow property from clicked magnet
+    // Prevent exceeding the borrowing resource limit
+    if (gameState.borrowPoints <= 0) return;
+
+    // Borrow property from clicked magnet and spend 1 borrow point
+    gameState.borrowPoints -= 1;
     bs.sourceMagnet = clickedMagnet;
     bs.borrowedMode = clickedMagnet.mode;
     clickedMagnet.borrowed = true;
@@ -502,6 +521,12 @@ window.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
     returnBorrowedProperty();
     gameState.selectedObject = null;
+    return;
+  }
+
+  // R to restart the current level and reset resources
+  if (e.key === "r" || e.key === "R") {
+    resetLevel();
   }
 });
 
@@ -834,9 +859,12 @@ function drawMagnetPropertiesHUD() {
     ctx.fillText(ownerText, x + 34, hudY + 24);
   });
 
-  // Borrow status banner
+  // Borrow status banner + remaining borrow points
   const bs = gameState.borrowState;
-  let statusText = "Click a magnet to BORROW its property";
+  let statusText =
+    gameState.borrowPoints > 0
+      ? "Click a magnet to BORROW its property (Press R to restart)"
+      : "No Borrow Points left! Press R to restart level";
   if (bs.sourceMagnet && !bs.targetMagnet) {
     statusText = `Holding ${bs.borrowedMode.toUpperCase()} — click another magnet to TRANSFER (or same to return)`;
   } else if (bs.targetMagnet) {
@@ -845,11 +873,29 @@ function drawMagnetPropertiesHUD() {
 
   ctx.fillStyle = "rgba(27, 38, 27, 0.85)";
   ctx.fillRect(hudX, hudY + cardH + 6, 492, 22);
-  ctx.fillStyle = "#d9f2b4";
+  ctx.fillStyle = gameState.borrowPoints > 0 ? "#d9f2b4" : "#ff8fa3";
   ctx.font = "600 11px system-ui, -apple-system, sans-serif";
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
   ctx.fillText(statusText, hudX + 10, hudY + cardH + 17);
+
+  // Remaining Borrow Points badge
+  const ptsX = hudX + 504;
+  ctx.fillStyle = "rgba(27, 38, 27, 0.85)";
+  ctx.fillRect(ptsX, hudY, 160, cardH);
+  ctx.strokeStyle = gameState.borrowPoints > 0 ? "#80ed99" : "#e63946";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(ptsX, hudY, 160, cardH);
+
+  ctx.fillStyle = "#c5d9be";
+  ctx.font = "bold 11px system-ui, -apple-system, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "top";
+  ctx.fillText("BORROW POINTS", ptsX + 80, hudY + 7);
+
+  ctx.fillStyle = gameState.borrowPoints > 0 ? "#80ed99" : "#ff8fa3";
+  ctx.font = "bold 15px system-ui, -apple-system, sans-serif";
+  ctx.fillText(`${gameState.borrowPoints} / ${gameState.maxBorrowPoints}`, ptsX + 80, hudY + 23);
 }
 
 function drawCloud(x, y, scale) {
