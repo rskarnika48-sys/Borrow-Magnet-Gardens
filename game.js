@@ -444,6 +444,9 @@ canvas.addEventListener("click", (e) => {
 
   if (clickedObject instanceof Magnet) {
     handleMagnetAction(clickedObject);
+  } else if (clickedObject instanceof Seed && gameState.borrowState.sourceMagnet && !gameState.borrowState.targetMagnet) {
+    // Prevent invalid transfer to a Seed
+    gameState.selectedObject = gameState.borrowState.sourceMagnet;
   }
 });
 
@@ -806,21 +809,29 @@ function drawMagnetPropertiesHUD() {
     ctx.arc(x + 18, hudY + cardH / 2, 8, 0, Math.PI * 2);
     ctx.fill();
 
-    // Text properties
+    // Text properties & current owner
     ctx.fillStyle = "#f2f7ef";
     ctx.font = "bold 12px system-ui, -apple-system, sans-serif";
     ctx.textAlign = "left";
     ctx.textBaseline = "top";
-    const modeLabel = mag.borrowed
-      ? "BORROWED (Unavailable)"
-      : mag.mode === "attract"
-        ? "ATTRACT (+)"
-        : "REPEL (−)";
+    const bs = gameState.borrowState;
+    let modeLabel = mag.mode === "attract" ? "ATTRACT (+)" : "REPEL (−)";
+    let ownerText = `Owner: ${mag.name}`;
+
+    if (mag.borrowed) {
+      modeLabel = "EMPTY (Borrowed)";
+      ownerText = bs.targetMagnet
+        ? `Property held by: ${bs.targetMagnet.name}`
+        : "Property held in hand";
+    } else if (mag.hasTransferredProperty && bs.sourceMagnet) {
+      ownerText = `Owner: ${mag.name} (from ${bs.sourceMagnet.name})`;
+    }
+
     ctx.fillText(`${mag.name}: ${modeLabel}`, x + 34, hudY + 7);
 
     ctx.fillStyle = "#c5d9be";
     ctx.font = "11px system-ui, -apple-system, sans-serif";
-    ctx.fillText(`Strength: ${mag.strength} | Range: ${mag.range}px`, x + 34, hudY + 24);
+    ctx.fillText(ownerText, x + 34, hudY + 24);
   });
 
   // Borrow status banner
