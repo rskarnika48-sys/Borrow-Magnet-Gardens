@@ -16,6 +16,14 @@ const finalScoreEl = document.getElementById("finalScore");
 const nextLevelBtn = document.getElementById("nextLevelBtn");
 const replayLevelBtn = document.getElementById("replayLevelBtn");
 const backToMenuBtn = document.getElementById("backToMenuBtn");
+const gameHud = document.getElementById("gameHud");
+const hudLevelEl = document.getElementById("hudLevel");
+const hudSeedsLeftEl = document.getElementById("hudSeedsLeft");
+const hudBorrowPointsEl = document.getElementById("hudBorrowPoints");
+const hudSelectedEl = document.getElementById("hudSelected");
+const hudBorrowedEl = document.getElementById("hudBorrowed");
+const pauseBtn = document.getElementById("pauseBtn");
+const restartBtn = document.getElementById("restartBtn");
 
 const GAME_TITLE = "Borrow Magnet Garden";
 const LOGICAL_WIDTH = canvas.width;
@@ -39,6 +47,7 @@ const gameState = {
   maxBorrowPoints: 5,
   selectedObject: null,
   hoveredObject: null,
+  paused: false,
   levelComplete: false,
   feedbackEffects: [],
 };
@@ -449,13 +458,40 @@ function showLevelCompleteScreen() {
   levelCompleteScreen.classList.remove("hidden");
 }
 
+function updateHUDPanel() {
+  hudLevelEl.textContent = String(gameState.currentLevel);
+  const remainingSeeds = seeds.filter((s) => !s.placed).length;
+  hudSeedsLeftEl.textContent = `${remainingSeeds} / ${seeds.length}`;
+  hudBorrowPointsEl.textContent = `${gameState.borrowPoints} / ${gameState.maxBorrowPoints}`;
+
+  if (gameState.selectedObject instanceof Magnet) {
+    hudSelectedEl.textContent = gameState.selectedObject.name;
+  } else if (gameState.selectedObject instanceof Seed) {
+    hudSelectedEl.textContent = gameState.selectedObject.label;
+  } else {
+    hudSelectedEl.textContent = "None";
+  }
+
+  const bs = gameState.borrowState;
+  hudBorrowedEl.textContent = bs.borrowedMode
+    ? bs.borrowedMode === "attract"
+      ? "ATTRACT (+)"
+      : "REPEL (−)"
+    : "None";
+
+  pauseBtn.textContent = gameState.paused ? "▶ Resume" : "⏸ Pause";
+}
+
 function startLevel(level) {
   if (!gameState.unlockedLevels[level]) return;
   gameState.currentLevel = level;
+  gameState.paused = false;
   resetLevel();
   gameState.screen = "playing";
   startScreen.classList.add("hidden");
   levelCompleteScreen.classList.add("hidden");
+  gameHud.classList.remove("hidden");
+  updateHUDPanel();
 }
 
 soundBtn.addEventListener("click", () => {
@@ -485,8 +521,20 @@ replayLevelBtn.addEventListener("click", () => {
 
 backToMenuBtn.addEventListener("click", () => {
   levelCompleteScreen.classList.add("hidden");
+  gameHud.classList.add("hidden");
   gameState.screen = "start";
   startScreen.classList.remove("hidden");
+});
+
+pauseBtn.addEventListener("click", () => {
+  gameState.paused = !gameState.paused;
+  updateHUDPanel();
+});
+
+restartBtn.addEventListener("click", () => {
+  gameState.paused = false;
+  resetLevel();
+  updateHUDPanel();
 });
 
 /**
@@ -740,6 +788,8 @@ function resolveSeedCollisions() {
  */
 function update(dt) {
   if (gameState.screen !== "playing") return;
+  updateHUDPanel();
+  if (gameState.paused) return;
 
   // Move continuous blockers within safe bounds
   for (const obs of obstacles) {

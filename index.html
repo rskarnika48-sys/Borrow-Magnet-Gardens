@@ -10,6 +10,21 @@
   <main class="game-container">
     <canvas id="gameCanvas" width="960" height="540" aria-label="Borrow Magnet Garden Game Canvas"></canvas>
 
+    <!-- In-Game HUD -->
+    <header id="gameHud" class="game-hud hidden" aria-label="Game Information Panel">
+      <div class="hud-stats">
+        <span class="hud-item"><strong>Level:</strong> <span id="hudLevel">1</span></span>
+        <span class="hud-item"><strong>Seeds Left:</strong> <span id="hudSeedsLeft">3</span></span>
+        <span class="hud-item"><strong>Borrow Points:</strong> <span id="hudBorrowPoints">5 / 5</span></span>
+        <span class="hud-item"><strong>Selected:</strong> <span id="hudSelected">None</span></span>
+        <span class="hud-item"><strong>Borrowed:</strong> <span id="hudBorrowed">None</span></span>
+      </div>
+      <div class="hud-actions">
+        <button id="pauseBtn" class="hud-btn" type="button">⏸ Pause</button>
+        <button id="restartBtn" class="hud-btn" type="button">↻ Restart</button>
+      </div>
+    </header>
+
     <!-- Start Screen Overlay -->
     <section id="startScreen" class="start-screen" aria-label="Game Start Screen">
       <div class="start-card">
