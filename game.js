@@ -535,6 +535,50 @@ function allSeedsPlaced() {
 }
 
 /**
+ * Resolve circle-circle collisions between unplaced seeds so they don't overlap.
+ */
+function resolveSeedCollisions() {
+  for (let i = 0; i < seeds.length; i++) {
+    const a = seeds[i];
+    if (a.placed) continue;
+
+    for (let j = i + 1; j < seeds.length; j++) {
+      const b = seeds[j];
+      if (b.placed) continue;
+
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const dist = Math.hypot(dx, dy);
+      const minDist = a.radius + b.radius;
+
+      if (dist > 0 && dist < minDist) {
+        const overlap = (minDist - dist) / 2;
+        const nx = dx / dist;
+        const ny = dy / dist;
+
+        // Separate overlapping seeds
+        a.x -= nx * overlap;
+        a.y -= ny * overlap;
+        b.x += nx * overlap;
+        b.y += ny * overlap;
+
+        // Gentle elastic velocity exchange along collision normal
+        const relVx = a.vx - b.vx;
+        const relVy = a.vy - b.vy;
+        const sepVel = relVx * nx + relVy * ny;
+        if (sepVel > 0) {
+          const impulse = sepVel * 0.6;
+          a.vx -= impulse * nx;
+          a.vy -= impulse * ny;
+          b.vx += impulse * nx;
+          b.vy += impulse * ny;
+        }
+      }
+    }
+  }
+}
+
+/**
  * Update game state.
  * @param {number} dt - Delta time in seconds.
  */
@@ -546,6 +590,11 @@ function update(dt) {
       magnet.applyForce(seed, dt);
     }
     seed.update(dt);
+  }
+
+  resolveSeedCollisions();
+
+  for (const seed of seeds) {
     checkSeedPlacement(seed);
   }
 }
@@ -830,7 +879,7 @@ function drawFlower(x, y, color) {
  * @param {number} timestamp
  */
 function gameLoop(timestamp) {
-  const dt = (timestamp - lastTime) / 1000;
+  const dt = Math.min((timestamp - lastTime) / 1000, 0.05);
   lastTime = timestamp;
 
   update(dt);
